@@ -97,7 +97,7 @@ def start_cloudflared(port: int):
 def main():
     ap = argparse.ArgumentParser(description="GENTAHAX MCP Tek Komutla Başlatıcı (mr_berk)")
     ap.add_argument("--port", type=int, default=8808, help="MCP HTTP portu (varsayılan: 8808)")
-    ap.add_argument("--host", default="127.0.0.1", help="Dinleme adresi (varsayılan: 127.0.0.1)")
+    ap.add_argument("--host", default="127.0.0.1", help="Dinleme adresi (varsayılan: 8808)")
     ap.add_argument("--no-tunnel", action="store_true", help="cloudflared tünelini açma")
     args = ap.parse_args()
 
@@ -114,7 +114,8 @@ def main():
     except Exception as e:
         print(f"[2/4] Köprü uyarısı  : {e}")
 
-    relay_port = B.start_http_relay()
+    relay_ok = B.start_http_relay()
+    relay_port = getattr(B, "RELAY_PORT", 8809) if isinstance(relay_ok, bool) else relay_ok
     print(f"[3/4] Hibrit Aktarıcı: http://127.0.0.1:{relay_port} (Windows io=nil & Android uyumlu)")
 
     cf_proc = None

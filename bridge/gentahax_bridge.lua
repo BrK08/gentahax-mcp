@@ -158,21 +158,30 @@ function mcp_live_full_status()
     local rem = mass and mass.growth_remaining or 0
     local ready = (mass and mass.ready_to_harvest) or false
     local drop_w = (mass and mass.drop_zone and mass.drop_zone.world) or ""
-    local drop_x = (mass and mass.drop_zone and mass.drop_zone.x) or 0
-    local drop_y = (mass and mass.drop_zone and mass.drop_zone.y) or 0
+    local drop_x = math.floor(tonumber(mass and mass.drop_zone and mass.drop_zone.x) or 0)
+    local drop_y = math.floor(tonumber(mass and mass.drop_zone and mass.drop_zone.y) or 0)
+    local drop_c = math.floor(tonumber(mass and mass.drop_zone and mass.drop_zone.count) or 0)
     local inv_tokens = {}
     if type(getInventory) == "function" then
         local inv = getInventory() or {}
         for _, itm in pairs(inv) do
-            if (type(itm) == "table" or type(itm) == "userdata") and itm.id and itm.count and itm.count > 0 then
-                inv_tokens[#inv_tokens + 1] = tostring(itm.id) .. ":" .. tostring(itm.count)
+            if (type(itm) == "table" or type(itm) == "userdata") and itm.id then
+                local amt = tonumber(itm.amount or itm.count) or 0
+                if amt < 0 then amt = amt + 256 end
+                if amt > 0 then
+                    inv_tokens[#inv_tokens + 1] = tostring(itm.id) .. ":" .. tostring(math.floor(amt))
+                end
             end
         end
     end
     local inv_str = table.concat(inv_tokens, ",")
 
     return string.format("WORLD:%s|ME:%s|GEMS:%d|STATE:%d|STATENAME:%s|CAP:%d|PLANTED:%d|REM:%d|READY:%s|DROPW:%s|DROPX:%d|DROPY:%d|DROPC:%d|INV:%s",
-        world_name, player_name, gems, state, statename, cap, planted, rem, tostring(ready), drop_w, drop_x, drop_y, drop_c, inv_str)
+        tostring(world_name), tostring(player_name), math.floor(tonumber(gems) or 0),
+        math.floor(tonumber(state) or 0), tostring(statename),
+        math.floor(tonumber(cap) or 0), math.floor(tonumber(planted) or 0),
+        math.floor(tonumber(rem) or 0), tostring(ready), tostring(drop_w),
+        drop_x, drop_y, drop_c, inv_str)
 end
 
 function mcp_player_info()
@@ -265,9 +274,11 @@ AddHook("OnRender", BRIDGE_ID, function(dt)
     if not first_ready_sent then
         first_ready_sent = true
         bridge_append("0|OK|BRIDGE_READY mr_berk v2.3")
-        logToConsole("[MCP BRIDGE] mr_berk v2.3 (Single-Thread OnRender) hazir!")
-        if type(doToast) == "function" then
-            doToast("GentaHAX MCP Bridge v2.3 Active")
+        if type(logToConsole) == "function" then
+            logToConsole("[MCP BRIDGE] mr_berk v2.3 (Single-Thread OnRender) ready!")
+        end
+        if type(doLog) == "function" then
+            doLog("[MCP BRIDGE] mr_berk v2.3 ready!")
         end
     end
 
@@ -285,9 +296,11 @@ AddHook("OnRender", BRIDGE_ID, function(dt)
     if hb_timer >= 1.2 then
         hb_timer = 0
         if type(makeRequest) == "function" then
-            local st = (type(mcp_live_full_status) == "function" and mcp_live_full_status()) or (type(mcp_world_snapshot) == "function" and mcp_world_snapshot()) or ""
-            if #st > 0 then
-                makeRequest(RELAY .. "/mass/heartbeat", "POST", {["Content-Type"] = "text/plain"}, st, 800)
+            local ok_st, st = pcall(function()
+                return (type(mcp_live_full_status) == "function" and mcp_live_full_status()) or (type(mcp_world_snapshot) == "function" and mcp_world_snapshot()) or ""
+            end)
+            if ok_st and type(st) == "string" and #st > 0 then
+                makeRequest(RELAY .. "/mass/heartbeat", "POST", {"Content-Type: text/plain; charset=utf-8"}, st, 800)
             end
         end
     end
